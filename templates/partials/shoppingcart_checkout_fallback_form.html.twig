@@ -1,0 +1,51 @@
+<form method="post" action="{{ page.url }}" id="shoppingcart-checkout" novalidate>
+  <div class="shoppingcart-checkout-fields">
+    {% for field in config.plugins.shoppingcart.checkout_form.fields %}
+      {% if field.type == 'display' %}
+        <div class="form-display {{ field.outerclasses|default('') }}">
+          {{ (field.content ?: '')|t|markdown }}
+        </div>
+
+      {% elseif field.type in ['text','email'] %}
+        <div class="form-field {{ field.outerclasses|default('') }}">
+          <label>{{ (field.label ?: field.name)|t }}</label>
+          <input
+            type="{{ field.type }}"
+            name="{{ field.name }}"
+            class="{{ field.classes|default('') }}"
+            id="{{ field.id|default('') }}"
+            value=""
+            {% if field.validate is defined and field.validate.required %}required{% endif %}
+          >
+        </div>
+
+      {% elseif field.type == 'checkbox' %}
+        <div class="form-field {{ field.outerclasses|default('') }}">
+          <label>
+            <input type="checkbox" name="{{ field.name }}"
+              {% if field.validate is defined and field.validate.required %}required{% endif %}
+            >
+            {{ (field.label ?: field.name)|t }}
+          </label>
+        </div>
+
+      {% elseif field.type == 'select' %}
+        <div class="form-field {{ field.outerclasses|default('') }}">
+          <label>{{ (field.label ?: field.name)|t }}</label>
+          <select
+            name="{{ field.name }}"
+            class="{{ field.classes|default('') }}"
+            id="{{ field.id|default('') }}"
+            {% if field.validate is defined and field.validate.required %}required{% endif %}
+          >
+            <option value=""></option>
+          </select>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="form-buttons">
+    <button type="submit">{{ 'PLUGIN_SHOPPINGCART.CHECKOUT_BUTTON_PAY'|t }}</button>
+  </div>
+</form>
