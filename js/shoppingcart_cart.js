@@ -246,7 +246,8 @@
     /* Return the current currency symbol
     /***********************************************************/
     ShoppingCart.currentCurrencySymbol = function currentCurrencySymbol() {
-        return jQuery(ShoppingCart.currencies).filter(function(index, item) { if (ShoppingCart.settings.general.currency == item.code) return true; }).toArray()[0].symbol;
+        var cur = (localStorage.getItem('tipa-currency') || ShoppingCart.settings.general.currency).toUpperCase();
+        return jQuery(ShoppingCart.currencies).filter(function(index, item) { if (cur == item.code) return true; }).toArray()[0].symbol;
     };
 
     /***********************************************************/
@@ -558,98 +559,56 @@
             }
         }
 
-        if (ShoppingCart.currentPageIsCheckout) {
-
-            /***********************************************************/
-            /* Product price do not include taxes, show them here
-            /***********************************************************/
-            if (ShoppingCart.productPriceDoesNotIncludeTaxes()) {
-
-                row += '<tr class="cart-taxes-calculated">';
-
-                if (ShoppingCart.checkout_form_data.country) {
-                    //row += '<td><strong>' + window.PLUGIN_SHOPPINGCART.translations.INCLUDING_TAXES + '</strong></td>';
-
-                    row += '<td><strong>';
-                    if (ShoppingCart.settings.cart.add_shipping_and_taxes_cost_to_total) {
-                        row += window.PLUGIN_SHOPPINGCART.translations.INCLUDING_TAXES;
-                    } else {
-                        row += window.PLUGIN_SHOPPINGCART.translations.TAXES;
-                    }
-                    row += '</strong></td>';
-
-                    row += '<td></td>';
-                    row += '<td></td>';
-                    row += '<td>';
-                    var amount = ShoppingCart.taxesApplied;
-                    if (ShoppingCart.settings.cart.add_shipping_and_taxes_cost_to_total) {
-                        amount = ShoppingCart.calculateTotalPriceIncludingTaxes();
-                    }
-                    row += ShoppingCart.renderPriceWithCurrency(amount)
-                    row += '</td>';
-
-                } else {
-                    row += '<td>' + window.PLUGIN_SHOPPINGCART.translations.PRICE_DO_NOT_INCLUDE_TAXES + '</td>';
-                    row += '<td></td>';
-                    row += '<td></td>';
-                    row += '<td></td>';
-                }
-
-                row += '</tr>';
-            } else {
-        var amount = ShoppingCart.taxesApplied;
-        row += '<tr class="cart-taxes-calculated">';
-        row += '<td><strong>';
-        row += window.PLUGIN_SHOPPINGCART.translations.TAXES;
-        row += '</strong></td>';
-        row += '<td></td>';
-                row += '<td></td>';
-                row += '<td>';
-        row += ShoppingCart.renderPriceWithCurrency(amount);
-                row += '</td>';
         row += '</tr>';
-        }
 
-            /***********************************************************/
-            /* Shipping price
-            /***********************************************************/
-            if (ShoppingCart.shippingPrice) {
-                row += '<tr class="cart-shipping-calculated">';
-                row += '<td><strong>';
+        /***********************************************************/
+        /* Canadian tax preview (display only; Stripe amounts are
+        /* recalculated on the server). CAD carts only:
+        /* books 5% GST, art 13% HST.
+        /***********************************************************/
+        if (!ShoppingCart.currentPageIsOrder) {
+            var cur = 'usd';
+            try { cur = (ShoppingCart.items[0].product.currency || localStorage.getItem('tipa-currency') || 'usd').toLowerCase(); } catch (e) {}
 
-                if (ShoppingCart.settings.cart.add_shipping_and_taxes_cost_to_total) {
-                    row += window.PLUGIN_SHOPPINGCART.translations.INCLUDING_SHIPPING;
-                } else {
-                    row += window.PLUGIN_SHOPPINGCART.translations.SHIPPING;
-                }
-
-                row += '</strong></td>';
-                row += '<td></td>';
-                row += '<td></td>';
-                row += '<td>';
-                var amount = ShoppingCart.shippingPrice;
-                if (ShoppingCart.settings.cart.add_shipping_and_taxes_cost_to_total) {
-                    amount = ShoppingCart.calculateTotalPriceIncludingTaxesAndShipping();
-                }
-                row += ShoppingCart.renderPriceWithCurrency(amount);
-                row += '</td>';
-                row += '</tr>';
+            var shipRow = '';
+            if (ShoppingCart.currentPageIsCheckout) {
+                shipRow = '<tr class="cart-shipping-calculated"><td><strong>Shipping</strong></td>';
+                for (var u = 0; u < (ShoppingCart.isMobile() ? 1 : 2); u++) { shipRow += '<td></td>'; }
+                shipRow += '<td>Included</td></tr>';
             }
 
-            /***********************************************************/
-            /* Calculate total including taxes and shipping
-            /***********************************************************/
-            var totalPriceIncludingTaxesAndShipping = ShoppingCart.calculateTotalPriceIncludingTaxesAndShipping();
+            if (cur === 'cad') {
+                var bookCents = 0, artCents = 0;
+                ShoppingCart.items.forEach(function(it) {
+                    var c = Math.round(parseFloat(it.product.price) * 100) * parseInt(it.quantity, 10);
+                    if (isNaN(c)) { return; }
+                    if (it.product.size) { artCents += c; } else { bookCents += c; }
+                });
+                var gst = Math.round(bookCents * 5 / 100);
+                var hst = Math.round(artCents * 13 / 100);
+                var pad = ShoppingCart.isMobile() ? 1 : 2;
+                var taxRow = function(label, cents) {
+                    var r = '<tr class="cart-taxes-calculated"><td><strong>' + label + '</strong></td>';
+                    for (var p = 0; p < pad; p++) { r += '<td></td>'; }
+                    r += '<td>' + ShoppingCart.renderPriceWithCurrency(cents / 100) + '</td></tr>';
+                    return r;
+                };
+                if (bookCents > 0) { row += taxRow('GST (5%)', gst); }
+                if (artCents > 0) { row += taxRow('HST (13%)', hst); }
 
-            if (totalPriceIncludingTaxesAndShipping) {
-                row += '<tr class="total-line">';
-                row += '<td><strong>' + window.PLUGIN_SHOPPINGCART.translations.TOTAL + '</strong></td>';
-                row += '<td></td>';
-                row += '<td></td>';
-                row += '<td>';
-                row += ShoppingCart.renderPriceWithCurrency(totalPriceIncludingTaxesAndShipping);
-                row += '</td>';
-                row += '</tr>';
+                row += shipRow;
+                var grand = (bookCents + artCents + gst + hst) / 100;
+                row += '<tr class="total-line"><td><strong>' + window.PLUGIN_SHOPPINGCART.translations.TOTAL + '</strong></td>';
+                for (var q = 0; q < pad; q++) { row += '<td></td>'; }
+                row += '<td><strong>' + ShoppingCart.renderPriceWithCurrency(grand) + '</strong></td></tr>';
+            } else if (ShoppingCart.currentPageIsCheckout) {
+                var pad2 = ShoppingCart.isMobile() ? 1 : 2;
+                row += '<tr class="cart-taxes-calculated"><td><strong>Taxes</strong></td>';
+                for (var t = 0; t < pad2; t++) { row += '<td></td>'; }
+                row += '<td>Calculated at checkout</td></tr>';
+                row += shipRow;
+            } else {
+                row += shipRow;
             }
         }
 

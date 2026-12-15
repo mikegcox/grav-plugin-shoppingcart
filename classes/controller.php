@@ -11,6 +11,7 @@ use RocketTheme\Toolbox\Session\Message;
  */
 class Controller
 {
+
     /**
      * @param Grav   $grav
      * @param string $task

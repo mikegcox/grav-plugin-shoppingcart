@@ -24,7 +24,7 @@
 
     <script>
         (function() {
-            ShoppingCart.checkout_form_fields = {{ json_encode(config.plugins.shoppingcart.checkout_form.fields)|raw }};
+            ShoppingCart.checkout_form_fields = {{ config.plugins.shoppingcart.checkout_form.fields|json_encode|raw|raw }};
         }());
     </script>
 
